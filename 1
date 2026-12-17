@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>colorSTORY | סיפורי צביעה לגן</title>
+<style>
+:root{--ink:#24306b;--sky:#dff3ff;--paper:#fff;--red:#ef5b5b;--sun:#ffc93c;--leaf:#2f9e6e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sky);color:var(--ink);font-family:"Varela Round","Arial Rounded MT Bold",Arial,sans-serif;font-size:19px;line-height:1.6}
+.wrap{max-width:940px;margin:auto;padding:16px}
+header{text-align:center;padding:14px 0}
+h1{font-size:clamp(2.2rem,8vw,3.6rem);margin:0;line-height:1.2}
+h2{margin:30px 0 12px}
+.crayons{display:flex;height:12px;max-width:320px;margin:10px auto;gap:6px}
+.crayons i{flex:1;border-radius:2px 10px 10px 2px}
+.books{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.book{background:var(--paper);border:3px solid var(--ink);border-right-width:14px;border-radius:14px;padding:10px;font:inherit;color:inherit;cursor:pointer;text-align:center}
+.book:hover{transform:rotate(-1deg) translateY(-4px)}
+.book b{display:block;font-size:1.2rem;line-height:1.35;margin:6px 0}
+.en{display:block;direction:ltr;font-size:.75em;line-height:1.4;margin-bottom:6px}
+svg{width:100%;height:auto;display:block;background:#fff;border-radius:8px}
+svg *{stroke:#222;stroke-width:3;fill:#fff;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+svg .thin{stroke-width:1.5}
+svg .d{fill:#222}svg .n{fill:none}
+.color{background:#bfe6ff}
+.color .sun,.color .yellow{fill:#ffd23f}.color .hill{fill:#8fd16a}.color .red{fill:#ff7b7b}
+.color .pink{fill:#ffb3d1}.color .green{fill:#62c58f}.color .brown{fill:#c99562}
+.color .gray{fill:#e6e1f5}.color .orange{fill:#ffa94d}.color .blue{fill:#8fb8ff}
+button.btn,input,select{font:inherit;border-radius:12px;border:3px solid var(--ink);padding:8px 18px}
+button.btn{background:var(--sun);color:var(--ink);cursor:pointer;font-weight:bold}
+button.btn:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:4px solid var(--red);outline-offset:2px}
+#reader{display:none;max-width:720px}
+.page{background:var(--paper);border:3px solid var(--ink);border-radius:18px;padding:14px;text-align:center}
+.page p{font-size:clamp(1.3rem,4.5vw,1.8rem);margin:12px 4px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin:12px 0;gap:8px}
+form{background:var(--paper);border:3px dashed var(--ink);border-radius:18px;padding:18px;display:grid;gap:12px}
+label{display:grid;gap:2px}
+input,select{width:100%;background:#fff;color:#222;border-width:2px}
+#result{display:none;white-space:pre-wrap;background:#fff7d6;border-radius:12px;padding:14px}
+</style>
+</head>
+<body>
+<main id="home" class="wrap">
+<div><button class="btn" id="openOrder" aria-expanded="false" style="font-size:.9rem;padding:4px 14px">הזמנה</button></div>
+<div id="order" hidden>
+<h2>הזמנת ספר צביעה</h2>
+<form id="form">
+  <label>שם ההורה<input name="parent" required></label>
+  <label>טלפון<input name="phone" type="tel" required></label>
+  <label>שם הילד או הילדה<input name="child" required></label>
+  <label>שם הגן<input name="kg" required></label>
+  <label>איזה ספר?<select name="book" id="select"></select></label>
+  <label>כמה עותקים?<input name="qty" type="number" min="1" max="20" value="1" required></label>
+  <button class="btn">הכנת ההזמנה</button>
+  <div id="result" aria-live="polite"></div>
+  <b id="note" hidden>ההזמנה עדיין לא נשלחה. העתיקו אותה ושלחו אלינו בהודעה.</b>
+  <button type="button" class="btn" id="copy" hidden>העתקת ההזמנה</button>
+</form>
+</div>
+<header>
+  <h1 dir="ltr">colorSTORY</h1>
+  <div class="crayons"><i style="background:#ef5b5b"></i><i style="background:#ffc93c"></i><i style="background:#2f9e6e"></i><i style="background:#4a7dff"></i><i style="background:#a66bd6"></i></div>
+  <p>סיפורים קטנים לילדי הגן, שקוראים יחד וצובעים בכל הצבעים שאוהבים.<br>בוחרים ספר, מדפדפים ומזמינים.</p>
+</header>
+<div class="books" id="books"></div>
+
+</main>
+
+<section id="reader" class="wrap">
+  <button class="btn" id="back">חזרה לכל הספרים</button>
+  <div class="nav">
+    <button class="btn" id="prev">→ הקודם</button>
+    <span id="num"></span>
+    <button class="btn" id="next">הבא ←</button>
+  </div>
+  <div class="page"><div id="art"></div><p id="text"></p></div>
+  <p style="text-align:center"><button class="btn" id="toOrder">להזמנת הספר הזה</button></p>
+</section>
+
+<script>
+// ===== ציורים: כל פריט מצויר פעם אחת ומשמש בכמה עמודים =====
+const g=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})">${c}</g>`;
+const C=(x,y,r,k='')=>`<circle cx="${x}" cy="${y}" r="${r}" class="${k}"/>`;
+const E=(x,y,a,b,k='')=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" class="${k}"/>`;
+const P=(d,k='')=>`<path d="${d}" class="${k}"/>`;
+const eyes=(a,b,y)=>C(a,y,3,'d')+C(b,y,3,'d');
+
+const sun=(x,y,s=1)=>g(x,y,s,P('M0-48V-36M0 36V48M-48 0H-36M36 0H48M-34-34L-26-26M26 26L34 34M34-34L26-26M-26 26L-34 34','n')+C(0,0,28,'sun')+eyes(-9,9,-5)+P('M-11 8Q0 18 11 8','n'));
+const hills=()=>P('M0 230Q100 165 220 232Q320 185 400 225V300H0Z','hill');
+const flower=(x,y,s=1)=>g(x,y,s,P('M0 0V35M0 25Q14 10 20 20Q10 30 0 25','n')+[[0,-13],[13,-3],[8,12],[-8,12],[-13,-3]].map(p=>C(p[0],p[1],10,'pink')).join('')+C(0,0,8,'yellow'));
+const cloud=(x,y,s=1)=>g(x,y,s,P('M-50 20C-75 20-75-15-45-15C-45-45 0-55 12-28C35-45 65-25 52-5C78-2 72 20 50 20Z','gray')+eyes(-12,14,-5)+P('M-8 5Q1 13 10 5','n'));
+const bunny=(x,y,s=1)=>g(x,y,s,C(-38,40,12)+P('M18-38C2-60-12-85-2-90C10-90 24-62 30-42Z')+P('M-35 45C-42 8-10-15 18-18C38-8 42 20 32 40L34 64H20L14 44C10 56 0 62-8 64H-28C-36 60-35 52-35 45Z')+P('M30-42C22-66 22-92 32-94C45-90 43-62 40-40Z')+P('M33-48Q28-70 32-86M19-46Q8-66 2-82','n thin')+P('M14-20C10-38 22-48 36-46C50-44 63-30 60-19C58-9 44-4 32-6C22-6 16-10 14-20Z')+P('M-24 58C-30 25 8 18 12 46','n')+P('M-20 58Q10 54 22 66Q10 72-25 68Z')+E(42,-30,3.5,4.5,'d')+P('M60-22L54-18L57-13M54-18L72-22M54-16L72-12M52-14L66-4','n thin'));
+const bird=(x,y,s=1)=>g(x,y,s,P('M-8 18L-10 36L-18 39M-10 36L-3 40M10 19L10 36L2 39M10 36L18 40','n')+P('M-38-12C-36-32-12-36-2-18C12-16 22-8 30 0L60 3L50 10L58 20L28 14C14 27-20 25-30 8C-36 2-38-4-38-12Z','blue')+P('M-37-18L-55-11L-37-8Z','orange')+P('M-10-8C8-16 30-4 46 11C24 15 0 13-10-8Z','blue')+P('M2-2Q18 0 34 9M0 4Q12 7 24 11M-28 6Q-10 18 14 16','n thin')+C(-24,-18,3.5,'d'));
+const snail=(x,y,s=1)=>g(x,y,s,P('M-52 22C-40 16-42-6-36-14C-28-20-18-12-20 4C-18 14 0 14 35 16L58 27C30 31-30 31-52 22Z','yellow')+C(12,-8,29,'brown')+P('M12-8c6-2 9 7 1 10c-10 3-17-8-10-17c10-11 29-3 27 12c-2 17-24 26-40 14','n')+P('M-34-15Q-40-30-48-38M-28-16Q-28-32-23-42','n')+C(-48,-38,3,'d')+C(-23,-42,3,'d')+P('M-44 3Q-39 7-34 4M-30 23H30','n thin'));
+const fly=(x,y,s=1)=>g(x,y,s,[1,-1].map(k=>`<g transform="scale(${k} 1)">`+P('M3-6C18-38 58-44 52-20C50-4 28 4 3 2Z','orange')+P('M3 4C28 4 42 28 26 35C12 38 5 22 3 8Z','pink')+P('M5-4Q25-18 45-28M7-1Q28-8 46-14M6 8Q18 16 28 28','n thin')+C(38,-22,5)+C(22,25,4)+P('M1-17Q6-34 17-37','n')+C(17,-37,2.5,'d')+'</g>').join('')+E(0,4,4,19,'brown')+C(0,-17,6,'brown'));
+const rainbow=()=>[['red',170],['orange',148],['yellow',126],['green',104],['blue',82],['',60]].map(([k,r])=>P(`M${200-r} 235A${r} ${r} 0 0 1 ${200+r} 235Z`,k)).join('');
+
+const dino=(x,y,s=1)=>g(x,y,s,P('M-6 40L-10 70H6L10 46ZM40 42L44 70H58L60 40Z','green')+P('M-62-62C-60-78-36-82-30-68C-22-50-20-20 0-6C25-14 50-2 62 14C76 30 92 30 112 16C100 46 74 48 54 42L50 76H30L28 50H6L4 76H-16L-18 42C-32 28-34 0-40-30C-43-44-50-48-58-50C-66-52-66-58-62-62Z','green')+P('M-32-28Q-24 20-8 36Q18 50 48 36M-38-36l8-3M-35-22l9-2M-31-6l9-2M-10 74v-6M-2 74v-6M36 74v-6M43 74v-6','n thin')+C(8,8,6)+C(26,4,4)+C(38,18,5)+C(-48,-66,4,'d')+C(-62,-60,1,'d')+P('M-64-55Q-54-50-46-57','n'));
+const palm=(x,y,s=1)=>g(x,y,s,P('M-10 90Q0 20-4-30H10Q18 30 14 90Z','brown')+P('M3-30Q-50-60-65-10Q-35-35 3-30Q-30-90-60-60Q-20-70 3-30Q20-90 60-65Q20-65 3-30Q55-55 68-8Q35-35 3-30Z','green'));
+const egg=(x,y,s=1)=>g(x,y,s,P('M0-28C18-28 26 0 22 14C16 32-16 32-22 14C-26 0-18-28 0-28Z','yellow')+P('M-21 4L-10-6L0 6L11-6L22 4','n'));
+const foot=(x,y,s=1)=>g(x,y,s,E(0,8,18,20,'brown')+C(-18,-18,8,'brown')+C(0,-24,8,'brown')+C(18,-18,8,'brown'));
+const rock=(x,y,s=1)=>g(x,y,s,P('M-32 18L-26-10L-4-20L26-12L34 18Z','gray'));
+const tower=(x,y)=>rock(x,y,1.2)+rock(x,y-42,.95)+rock(x,y-74,.7)+rock(x,y-98,.5);
+const heart=(x,y,s=1)=>g(x,y,s,P('M0 22C-45-5-20-40 0-15C20-40 45-5 0 22Z','red'));
+
+const kid=(x,y,s=1)=>g(x,y,s,P('M-16 28H16L19 66H5L0 40L-5 66H-19Z','blue')+P('M-6-14V0H6V-14')+P('M-16-4Q0 6 16-4L34 16L25 25L17 16V30H-17V16L-25 25L-34 16Z','red')+C(-31,26,5)+C(31,26,5)+E(-17,-30,3,5)+E(17,-30,3,5)+E(0,-30,17,20)+P('M-18-30C-24-58 22-62 19-30Q14-44 6-44Q-4-34-18-30Z','brown')+C(-7,-31,2.2,'d')+C(7,-31,2.2,'d')+P('M-11-36l8-1M3-37l8 1M0-29l-2 6h3M-7-18Q0-13 7-18','n thin')+E(-13,69,11,5,'brown')+E(13,69,11,5,'brown'));
+const cat=(x,y,s=1)=>g(x,y,s,P('M16 52C50 62 60 26 43 7C37 3 31 9 36 15C46 28 40 46 20 40Z','orange')+P('M-14 0C-24 15-32 45-18 56H18C32 45 24 15 14 0Z','orange')+P('M-11 24V52M0 28V54M11 24V52','n')+E(-10,55,9,5)+E(10,55,9,5)+P('M-23-18L-24-49L-9-36Q0-39 9-36L24-49L23-18C22-5 10 4 0 4C-10 4-22-5-23-18Z','orange')+P('M-20-40L-13-34M20-40L13-34M-5-36L-3-28M5-36L3-28M0-37V-30M-25 30l9 3M25 30l-9 3','n thin')+E(-9,-19,5,3.5,'green')+E(9,-19,5,3.5,'green')+E(-9,-19,1.2,3,'d')+E(9,-19,1.2,3,'d')+P('M-4-10H4L0-6Z','pink')+P('M0-6Q-3-1-7-4M0-6Q3-1 7-4M-9-8L-36-13M-9-5L-35 0M9-8L36-13M9-5L35 0','n thin'));
+const bowl=(x,y)=>g(x,y,1,P('M-35 0H35Q30 35 0 35T-35 0Z','blue')+E(0,0,35,8)+P('M25-5L48-35','n'));
+const bread=(x,y)=>g(x,y,1,P('M-25 25V-8C-40-35 40-35 25-8V25Z','brown')+C(0,6,10,'red'));
+const table=()=>P('M30 210H370V232H30Z','brown')+P('M55 232V295M345 232V295','n');
+const ship=(x,y,s=1,crew=true)=>g(x,y,s,P('M-25 55L0 100L25 55Z','orange')+P('M-45 25L-80 70L-40 55ZM45 25L80 70L40 55Z','red')+E(0,0,58,68,'gray')+P('M-42-47Q0-115 42-47Z','red')+C(0,-5,40,'blue')+(crew?kid(-13,8,.55)+cat(17,6,.5):''));
+const star=(x,y,s=1)=>g(x,y,s,P('M0-30L9-10L30-8L14 7L19 29L0 18L-19 29L-14 7L-30-8L-9-10Z','yellow')+eyes(-6,6,0)+P('M-6 8Q0 13 6 8','n'));
+const moon=(x,y,s=1)=>g(x,y,s,C(0,0,80,'yellow')+C(-35,-25,15)+C(30,-35,9)+C(35,25,18)+C(-25,38,10));
+
+const fish=(x,y,s=1)=>g(x,y,s,P('M28 0L58-24Q50 0 58 24Z','orange')+P('M-10-22Q8-44 24-18ZM-5 22Q8 40 20 18Z','orange')+P('M-45 0C-30-32 15-30 32 0C15 30-30 32-45 0Z','yellow')+P('M-18-18Q-8 0-18 18M0-12q8 6 0 12M10-4q8 6 0 12','n thin')+C(-29,-6,4,'d')+P('M-44 4Q-37 9-32 6','n'));
+const turtle=(x,y,s=1)=>g(x,y,s,E(-25,28,12,10,'green')+E(28,28,12,10,'green')+E(-55,5,19,15,'green')+P('M-48 20C-48-45 48-45 48 20Z','brown')+P('M-18-24L-28-2L-10 20M18-24L28-2L10 20M-28-2H28','n thin')+C(-61,1,3,'d')+P('M-70 11Q-62 15-55 11','n'));
+const elephant=(x,y,s=1)=>g(x,y,s,P('M-30 30V75H-8V45H22V75H46V25Z','gray')+E(12,10,52,42,'gray')+P('M62 0Q80 15 72 34','n')+P('M-62-20C-78 10-72 45-92 52C-100 55-98 66-88 64C-58 60-60 30-36 5Z','gray')+C(-40,-18,34,'gray')+P('M-30-42C10-55 14 12-22 10C-34 0-38-25-30-42Z','pink')+C(-53,-24,4,'d')+P('M-78 38l10 3M-76 26l11 4','n thin'));
+const tree=(x,y,s=1)=>g(x,y,s,P('M-12 90L-8 10H8L12 90Z','brown')+P('M-35 25C-75 15-65-35-35-35C-35-75 35-75 35-35C68-35 75 20 35 25Z','green')+C(-25,-12,9,'red')+C(10,-35,9,'red')+C(30,0,9,'red'));
+const sea=()=>P('M0 40Q50 20 100 40T200 40T300 40T400 40V300H0Z','blue')+P('M30 300Q10 260 30 230Q50 200 35 180M365 300Q385 260 365 235','n');
+
+// ===== הסיפורים: כדי לשנות טקסט, ערכו את מה שבין הגרשיים =====
+const books=[
+{title:'הארנב שמצא ענן נופל',
+ en:"The Bunny Who Found a Fallen Cloud",
+ cover:sun(60,60)+hills()+cloud(270,90,1.2)+bunny(130,210)+flower(330,240),
+ pages:[
+ ['בוקר אחד קפץ ארנבון סקרן ליד הגינה. פתאום ראה משהו לבן ורך: חתיכת ענן שנפלה מהשמיים! "אל תדאג," אמר הארנב, "אני אעזור לך לחזור."',sun(60,60)+hills()+bunny(110,200)+cloud(280,220)+flower(370,240,.8)],
+ ['בדרך פגשו ציפור כחולה. "נסו לעלות על הגבעה," צייצה. "היא קרובה יותר לשמיים!"',hills()+bird(290,80,1.4)+bunny(90,200)+cloud(200,165,.8)+sun(60,55,.8)],
+ ['על הגבעה זחל לו חילזון. "לאט לאט מגיעים רחוק," אמר. והארנב טיפס, צעד ועוד צעד.',hills()+snail(285,235,1.5)+bunny(110,180)+cloud(200,110,.7)+flower(40,245)+flower(365,190,.7)],
+ ['פרפר צבעוני רפרף מעליהם. "תנשפו יחד!" הציע. כולם נשפו: פוווו! והענן התחיל לעוף.',hills()+fly(300,110,1.4)+bunny(100,215)+cloud(200,70)+snail(310,245)],
+ ['הענן חזר לשמיים, ובתור תודה טפטף כמה טיפות. יצאה קשת בענן! איזה צבע תבחרו קודם?',rainbow()+hills()+cloud(330,60,.8)+sun(60,55,.8)+bunny(200,225,.8)+flower(50,250)+flower(340,245)]
+]},
+{title:'הדינוזאור הקטן שלא אהב לשאוג',
+ en:"The Little Dinosaur Who Didn't Like to Roar",
+ cover:hills()+palm(60,160)+sun(345,55,.8)+dino(210,200,1.2)+egg(345,260),
+ pages:[
+ ['דינו היה דינוזאור קטן וטוב לב. כולם אמרו לו: "נו, תשאג!" אבל דינו לא אהב לשאוג. זה היה לו רועש מדי.',hills()+palm(60,160)+palm(345,150,.8)+dino(200,205)+egg(330,260)],
+ ['מה דינו כן אהב? לבנות מגדלים מאבנים! אבן גדולה, אבן קטנה, ועוד אחת למעלה. הופ!',hills()+dino(110,200)+tower(280,250)+rock(370,270,.7)+sun(340,50,.7)],
+ ['יום אחד ביצה קטנה התגלגלה והלכה לאיבוד. דינו עקב אחרי טביעות רגליים גדולות והחזיר אותה הביתה.',hills()+foot(60,270)+foot(125,230,.8)+foot(185,265,.8)+dino(290,200)+egg(220,190)+palm(50,120,.8)],
+ ['"תודה, דינו!" שמחו כולם. דינו חייך ונתן חיבוק גדול. אפשר להיות דינוזאור נפלא גם בלי לשאוג.',hills()+g(105,200,1,`<g transform="scale(-.95 .95)">${dino(0,0)}</g>`)+dino(295,200,.95)+heart(200,80,1.6)+egg(200,265)]
+]},
+{title:"החללית של תום והחתול ג'ינג'י",
+ en:"Tom and Ginger the Cat's Spaceship",
+ cover:moon(320,75,.7)+star(60,60)+star(130,130,.6)+ship(200,170,1.1),
+ pages:[
+ ["השמש זרחה, ותום וג'ינג'י התעוררו. הם התמתחו גבוה גבוה: \"בוקר טוב, שמש!\"",sun(320,80,1.3)+hills()+kid(110,180,1.2)+cat(220,220)],
+ ['ארוחת בוקר מהירה: קערת דייסה, פרוסה עם ריבה, וקצת חלב לג\'ינג\'י. אממ, טעים!',sun(60,55,.7)+kid(120,150)+cat(285,165)+table()+bowl(150,175)+bread(215,182)+bowl(320,190)],
+ ['שלוש, שתיים, אחת, המראה! החללית העגולה זינקה אל השמיים. ווּשׁ!',hills()+ship(200,125)+cloud(65,80,.7)+cloud(335,140,.7)],
+ ['הם הגיעו אל ירח מגבינה צהובה. כוכבים מחייכים קרצו להם: "ברוכים הבאים!"',moon(120,180,1.1)+star(270,60,1.2)+star(340,140)+star(60,45,.8)+ship(300,215,.6)],
+ ['לקראת ערב חזרו הביתה. השמש שקעה, והם נכנסו למיטה. לילה טוב, תום. לילה טוב, ג\'ינג\'י.',sun(70,190)+hills()+P('M240 210V140L300 90L360 140V210Z','red')+P('M285 210V165H315V210Z','brown')+star(160,55,.7)+star(370,45,.6)+ship(150,215,.5,false)+kid(215,230,.6)+cat(260,250,.6)]
+]},
+{title:`הדג הקטן שחיפש חבר`,
+ en:`The Little Fish Who Looked for a Friend`,
+ cover:sea()+fish(150,150,1.6)+turtle(290,230),
+ pages:[
+ [`בים הכחול שחה דג קטן וצהוב. הוא רצה מאוד למצוא חבר.`,sea()+fish(200,160,1.5)],
+ [`הוא פגש כוכב קטן ומחייך. "שלום!" אמר הדג, אבל הכוכב כבר נרדם.`,sea()+fish(130,130)+star(290,240,1.4)],
+ [`ואז ראה צב איטי. "רוצה לשחק איתי?" שאל. "בשמחה!" ענה הצב.`,sea()+fish(100,130,1.2)+turtle(270,200,1.3)],
+ [`מאז הם שוחים יחד כל יום. חבר טוב שווה לחכות לו!`,sea()+fish(120,110)+turtle(210,200)+fish(320,100,.7)+star(345,260)]
+]},
+{title:`הפילון שלמד לשתף`,
+ en:`The Little Elephant Who Learned to Share`,
+ cover:sun(60,55,.8)+hills()+tree(320,160)+elephant(160,200),
+ pages:[
+ [`לפילון היה עץ מלא תפוחים אדומים. "כולם שלי!" אמר.`,hills()+tree(300,160)+elephant(140,200)],
+ [`ארנב רעב הגיע וביקש תפוח אחד. הפילון חשב וחשב.`,hills()+tree(330,160)+elephant(140,200)+bunny(260,235,.7)],
+ [`בסוף הושיט את החדק ונתן לו תפוח. הארנב חייך, וגם הפילון.`,hills()+elephant(240,200)+bunny(85,215,.9)+C(130,235,14,'red')+heart(160,70,1.4)],
+ [`עכשיו כולם אוכלים יחד מתחת לעץ. כשמשתפים, הכול טעים יותר!`,hills()+tree(200,120,1.1)+elephant(100,220,.8)+bunny(275,235,.7)+bird(345,90)]
+]},
+{title:`ג'ינג'י מגדל פרח`,
+ en:`Ginger Grows a Flower`,
+ cover:sun(330,60)+hills()+cat(120,215,1.3)+flower(270,180,2.2),
+ pages:[
+ [`ג'ינג'י החתול מצא זרע קטן וטמן אותו באדמה.`,hills()+cat(130,210,1.3)+E(270,250,45,14,'brown')+C(270,235,6,'d')],
+ [`הוא חיכה וחיכה. ענן טוב השקה את האדמה: טיפ, טיפ, טיפ.`,hills()+cloud(270,80,1.2)+P('M245 130v20M275 140v20M305 130v20','n')+cat(110,220)+E(275,250,45,14,'brown')],
+ [`השמש חיממה, ויצא נבט ירוק וקטן. "הוא גדל!" שמח ג'ינג'י.`,sun(320,70,1.2)+hills()+cat(110,215)+P('M270 250V205Q245 185 235 205Q250 220 270 205Q290 180 305 200Q290 220 270 212','green')],
+ [`ולבסוף פרח פרח גדול ויפה. מי שמטפל בסבלנות, רואה איך דברים צומחים.`,sun(60,60)+hills()+flower(250,150,3)+cat(100,215)+fly(345,70,.8)]
+]}];
+
+// ===== פעולות האתר =====
+function showOrder(on){
+  document.getElementById('order').hidden=!on;
+  document.getElementById('openOrder').setAttribute('aria-expanded',on);
+  if(on)document.getElementById('order').scrollIntoView();
+}
+document.getElementById('openOrder').onclick=()=>showOrder(document.getElementById('order').hidden);
+const $=id=>document.getElementById(id);
+const svg=(c,color)=>`<svg viewBox="0 0 400 300" class="${color?'color':''}" role="img" aria-label="איור">${c}</svg>`;
+let book=0,page=0;
+
+books.forEach((b,i)=>{
+  const el=document.createElement('button');
+  el.className='book';
+  el.innerHTML=svg(b.cover,true)+`<b>${b.title}</b><span class="en" lang="en">${b.en}</span>לקריאה`;
+  el.onclick=()=>open_(i);
+  $('books').appendChild(el);
+  $('select').add(new Option(b.title));
+});
+$('select').add(new Option('כל ששת הספרים'));
+
+function open_(i){book=i;page=0;$('home').style.display='none';$('reader').style.display='block';show();scrollTo(0,0)}
+function close_(){$('reader').style.display='none';$('home').style.display='block';scrollTo(0,0)}
+function show(){
+  const b=books[book],n=b.pages.length;
+  $('art').innerHTML=page?svg(b.pages[page-1][1]):svg(b.cover,true);
+  $('text').textContent=page?b.pages[page-1][0]:b.title;
+  if(!page)$('text').insertAdjacentHTML('beforeend',`<span class="en" lang="en">${b.en}</span>`);
+  $('num').textContent=page?`עמוד ${page} מתוך ${n}`:'כריכה';
+  $('prev').disabled=page===0;
+  $('next').disabled=page===n;
+}
+function turn(d){const p=page+d;if(p>=0&&p<=books[book].pages.length){page=p;show()}}
+$('next').onclick=()=>turn(1);
+$('prev').onclick=()=>turn(-1);
+$('back').onclick=close_;
+$('toOrder').onclick=()=>{close_();$('select').selectedIndex=book;showOrder(true)};
+document.onkeydown=e=>{if($('reader').style.display==='block'){if(e.key==='ArrowLeft')turn(1);if(e.key==='ArrowRight')turn(-1)}};
+let startX=0;
+$('art').ontouchstart=e=>startX=e.touches[0].clientX;
+$('art').ontouchend=e=>{const d=e.changedTouches[0].clientX-startX;if(Math.abs(d)>50)turn(d>0?1:-1)};
+
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const f=new FormData(e.target);
+  $('result').textContent=`הזמנת ספר צביעה\nהורה: ${f.get('parent')}\nטלפון: ${f.get('phone')}\nילד/ה: ${f.get('child')}\nגן: ${f.get('kg')}\nספר: ${f.get('book')}\nעותקים: ${f.get('qty')}`;
+  $('note').hidden=false;
+  $('result').style.display='block';
+  $('copy').hidden=false;
+  $('copy').textContent='העתקת ההזמנה';
+};
+$('copy').onclick=()=>{
+  const r=document.createRange();r.selectNodeContents($('result'));
+  getSelection().removeAllRanges();getSelection().addRange(r);
+  const ok=document.execCommand('copy');
+  $('copy').textContent=ok?'ההזמנה הועתקה':'סמנו והעתיקו ידנית';
+};
+</script>
+</body>
+</html>
